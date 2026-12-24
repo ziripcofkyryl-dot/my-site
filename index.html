@@ -1,150 +1,187 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Простой Веб-Мессенджер</title>
-  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Мессенджер</title>
+  <script src="https://unpkg.com"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; height: 100vh; }
-    .app { width: 100%; max-width: 480px; height: 90vh; background: #1e293b; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
-    .header { padding: 16px; background: #334155; display: flex; flex-direction: column; gap: 10px; }
+    body {
+      margin: 0; background: #0f172a; color: #f8fafc;
+      display: flex; justify-content: center; align-items: center; height: 100vh;
+    }
+    .app {
+      width: 100%; max-width: 520px; height: 92vh; background: #1e293b;
+      border-radius: 16px; display: flex; flex-direction: column;
+      overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
+    .header {
+      padding: 14px; background: #334155; display: flex; flex-direction: column; gap: 10px;
+    }
     .row { display: flex; gap: 8px; }
-    input { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; outline: none; }
-    button { padding: 10px 16px; border-radius: 8px; border: none; background: #3b82f6; color: #fff; font-weight: 600; cursor: pointer; }
-    button:hover { background: #2563eb; }
-    button.secondary { background: #475569; }
+    input {
+      flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #fff; font-size: 14px; outline: none;
+    }
+    input:focus { border-color: #3b82f6; }
+    button {
+      padding: 10px 14px; border-radius: 8px; border: none; font-weight: 600;
+      cursor: pointer; font-size: 14px; transition: 0.15s; white-space: nowrap;
+    }
+    .btn-gray { background: #475569; color: #fff; }
+    .btn-gray:hover { background: #64748b; }
+    .btn-blue { background: #3b82f6; color: #fff; }
+    .btn-blue:hover { background: #2563eb; }
     .status { font-size: 13px; color: #94a3b8; }
-    .messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-    .msg { max-width: 78%; padding: 10px 14px; border-radius: 14px; font-size: 15px; line-height: 1.4; word-wrap: break-word; }
+    .status.ok { color: #4ade80; }
+    .status.err { color: #f87171; }
+    .messages {
+      flex: 1; padding: 16px; overflow-y: auto; display: flex;
+      flex-direction: column; gap: 10px;
+    }
+    .msg {
+      max-width: 78%; padding: 10px 14px; border-radius: 14px;
+      font-size: 15px; line-height: 1.4; word-wrap: break-word;
+    }
     .msg.me { align-self: flex-end; background: #3b82f6; color: #fff; border-bottom-right-radius: 4px; }
-    .msg.them { align-self: flex-start; background: #334155; color: #f1f5f9; border-bottom-left-radius: 4px; }
-    .msg-author { font-size: 11px; opacity: 0.75; margin-bottom: 4px; }
-    .input-area { padding: 12px; background: #334155; display: flex; gap: 8px; }
+    .msg.other { align-self: flex-start; background: #334155; color: #f1f5f9; border-bottom-left-radius: 4px; }
+    .msg .author { font-size: 11px; opacity: 0.75; margin-bottom: 4px; display: block; }
+    .sys { align-self: center; font-size: 12px; color: #94a3b8; background: rgba(15,23,42,0.5); padding: 4px 10px; border-radius: 12px; }
+    .footer { padding: 12px; background: #334155; display: flex; gap: 8px; }
   </style>
 </head>
 <body>
+  <div class="app">
+    <div class="header">
+      <div class="row">
+        <input id="nick" type="text" value="Гость" placeholder="Ваше имя" />
+        <button class="btn-gray" id="copyBtn">Ссылка для друга</button>
+      </div>
+      <div class="row">
+        <input id="roomInput" type="text" placeholder="Вставьте ID комнаты друга, если не по ссылке" />
+        <button class="btn-blue" id="joinBtn">Подключиться</button>
+      </div>
+      <div class="status" id="status">Подключение к серверу...</div>
+    </div>
 
-<div class="app">
-  <div class="header">
-    <div class="row">
-      <input type="text" id="username" placeholder="Ваше имя" value="Гость">
-      <button class="secondary" onclick="copyInviteLink()">Ссылка для друга</button>
-    </div>
-    <div class="row">
-      <input type="text" id="peer-id-input" placeholder="Вставьте ID друга, если не по ссылке">
-      <button onclick="connectToPeer()">Подключиться</button>
-    </div>
-    <div class="status" id="status">Инициализация...</div>
+    <div class="messages" id="messages"></div>
+
+    <form class="footer" id="form">
+      <input id="text" type="text" placeholder="Напишите сообщение..." autocomplete="off" />
+      <button class="btn-blue" type="submit">Отправить</button>
+    </form>
   </div>
 
-  <div class="messages" id="messages"></div>
+  <script>
+    const clientId = 'user_' + Math.random().toString(36).slice(2, 10);
+    const urlParams = new URLSearchParams(window.location.search);
+    let roomId = urlParams.get('room') || Math.random().toString(36).slice(2, 10);
 
-  <form class="input-area" onsubmit="sendMessage(event)">
-    <input type="text" id="msg-input" placeholder="Напишите сообщение..." autocomplete="off">
-    <button type="submit">Отправить</button>
-  </form>
-</div>
+    const statusEl = document.getElementById('status');
+    const messagesEl = document.getElementById('messages');
+    const nickEl = document.getElementById('nick');
+    const roomInput = document.getElementById('roomInput');
+    const textEl = document.getElementById('text');
 
-<script>
-  const statusEl = document.getElementById('status');
-  const messagesEl = document.getElementById('messages');
-  const peerInput = document.getElementById('peer-id-input');
-  const usernameInput = document.getElementById('username');
+    if (!urlParams.get('room')) {
+      history.replaceState(null, '', '?room=' + roomId);
+    }
 
-  if (typeof Peer === 'undefined') {
-    statusEl.textContent = 'Ошибка: библиотека PeerJS не загрузилась.';
-  } else {
-    const peer = new Peer();
-    let connections = [];
-
-    peer.on('open', (id) => {
-      statusEl.textContent = `Ваш ID: ${id}`;
-      const urlParams = new URLSearchParams(window.location.search);
-      const joinId = urlParams.get('join');
-      if (joinId && joinId !== id) {
-        peerInput.value = joinId;
-        connectToPeer(joinId);
-      }
+    const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+      clientId,
+      clean: true,
+      reconnectPeriod: 2000
     });
 
-    peer.on('error', (err) => {
-      statusEl.textContent = `Ошибка сети: ${err.type}`;
-    });
+    function getTopic(id) {
+      return `webchat_p2p_free_app_v1/${id}`;
+    }
 
-    peer.on('connection', (conn) => {
-      setupConnection(conn);
-    });
-
-    window.connectToPeer = function(targetId) {
-      const id = targetId || peerInput.value.trim();
-      if (!id) return;
-      const conn = peer.connect(id);
-      setupConnection(conn);
-    };
-
-    window.copyInviteLink = function() {
-      if (!peer.id) return alert('Подождите получения ID');
-      const url = `${window.location.origin}${window.location.pathname}?join=${peer.id}`;
-      navigator.clipboard.writeText(url);
-      alert('Ссылка скопирована! Отправьте её другу:\n' + url);
-    };
-
-    function setupConnection(conn) {
-      conn.on('open', () => {
-        if (!connections.includes(conn)) connections.push(conn);
-        statusEl.textContent = `В сети (подключений: ${connections.length})`;
-        addSystemMessage('Собеседник подключился');
-      });
-
-      conn.on('data', (data) => {
-        addMessage(data.text, data.author, 'them');
-      });
-
-      conn.on('close', () => {
-        connections = connections.filter(c => c !== conn);
-        statusEl.textContent = `В сети (подключений: ${connections.length})`;
-        addSystemMessage('Собеседник отключился');
+    function subscribeRoom(id) {
+      client.subscribe(getTopic(id), (err) => {
+        if (!err) {
+          statusEl.textContent = `В сети • ID комнаты: ${id}`;
+          statusEl.className = 'status ok';
+          client.publish(getTopic(id), JSON.stringify({
+            type: 'join', senderId: clientId, name: nickEl.value.trim() || 'Гость'
+          }));
+        }
       });
     }
 
-    window.sendMessage = function(e) {
+    client.on('connect', () => subscribeRoom(roomId));
+
+    client.on('error', () => {
+      statusEl.textContent = 'Ошибка соединения. Пробуем переподключиться...';
+      statusEl.className = 'status err';
+    });
+
+    client.on('message', (topic, payload) => {
+      try {
+        const data = JSON.parse(payload.toString());
+        if (data.senderId === clientId) return;
+        if (data.type === 'join') {
+          addSys(`${data.name} вошёл в чат`);
+        } else if (data.type === 'msg') {
+          addMsg(data.name, data.text, false);
+        }
+      } catch (e) {}
+    });
+
+    function addMsg(author, text, isMe) {
+      const div = document.createElement('div');
+      div.className = 'msg ' + (isMe ? 'me' : 'other');
+      div.innerHTML = `<span class="author">${escapeHtml(author)}</span>${escapeHtml(text)}`;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function addSys(text) {
+      const div = document.createElement('div');
+      div.className = 'sys';
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    document.getElementById('form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const input = document.getElementById('msg-input');
-      const text = input.value.trim();
-      if (!text) return;
+      const text = textEl.value.trim();
+      if (!text || !client.connected) return;
+      const name = nickEl.value.trim() || 'Гость';
+      client.publish(getTopic(roomId), JSON.stringify({
+        type: 'msg', senderId: clientId, name, text
+      }));
+      addMsg(name, text, true);
+      textEl.value = '';
+    });
 
-      const author = usernameInput.value.trim() || 'Аноним';
-      addMessage(text, author, 'me');
-
-      connections.forEach(conn => {
-        if (conn.open) conn.send({ text, author });
+    document.getElementById('copyBtn').addEventListener('click', () => {
+      const link = `${location.origin}${location.pathname}?room=${roomId}`;
+      navigator.clipboard.writeText(link).then(() => {
+        const btn = document.getElementById('copyBtn');
+        btn.textContent = 'Скопировано!';
+        setTimeout(() => btn.textContent = 'Ссылка для друга', 2000);
       });
+    });
 
-      input.value = '';
-    };
-  }
-
-  function addMessage(text, author, type) {
-    const div = document.createElement('div');
-    div.className = `msg ${type}`;
-    div.innerHTML = `<div class="msg-author">${escapeHtml(author)}</div>${escapeHtml(text)}`;
-    messagesEl.appendChild(div);
-    messagesEl.scrollTop = messagesEl.scrollHeight;
-  }
-
-  function addSystemMessage(text) {
-    const div = document.createElement('div');
-    div.style.cssText = 'text-align:center; font-size:12px; color:#94a3b8;';
-    div.textContent = text;
-    messagesEl.appendChild(div);
-  }
-
-  function escapeHtml(str) {
-    return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  }
-</script>
-
+    document.getElementById('joinBtn').addEventListener('click', () => {
+      const val = roomInput.value.trim();
+      if (!val) return;
+      const newId = val.includes('room=') ? new URL(val).searchParams.get('room') : val;
+      if (!newId || newId === roomId) return;
+      client.unsubscribe(getTopic(roomId));
+      roomId = newId;
+      history.replaceState(null, '', '?room=' + roomId);
+      messagesEl.innerHTML = '';
+      subscribeRoom(roomId);
+      roomInput.value = '';
+    });
+  </script>
 </body>
 </html>
