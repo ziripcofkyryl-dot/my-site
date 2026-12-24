@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Простой Веб-Мессенджер</title>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; height: 100vh; }
+    .app { width: 100%; max-width: 480px; height: 90vh; background: #1e293b; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    .header { padding: 16px; background: #334155; display: flex; flex-direction: column; gap: 10px; }
+    .row { display: flex; gap: 8px; }
+    input { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; outline: none; }
+    button { padding: 10px 16px; border-radius: 8px; border: none; background: #3b82f6; color: #fff; font-weight: 600; cursor: pointer; }
+    button:hover { background: #2563eb; }
+    button.secondary { background: #475569; }
+    .status { font-size: 13px; color: #94a3b8; }
+    .messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 78%; padding: 10px 14px; border-radius: 14px; font-size: 15px; line-height: 1.4; word-wrap: break-word; }
+    .msg.me { align-self: flex-end; background: #3b82f6; color: #fff; border-bottom-right-radius: 4px; }
+    .msg.them { align-self: flex-start; background: #334155; color: #f1f5f9; border-bottom-left-radius: 4px; }
+    .msg-author { font-size: 11px; opacity: 0.75; margin-bottom: 4px; }
+    .input-area { padding: 12px; background: #334155; display: flex; gap: 8px; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <div class="row">
+      <input type="text" id="username" placeholder="Ваше имя" value="Гость">
+      <button class="secondary" onclick="copyInviteLink()">Ссылка для друга</button>
+    </div>
+    <div class="row">
+      <input type="text" id="peer-id-input" placeholder="Вставьте ID друга, если не по ссылке">
+      <button onclick="connectToPeer()">Подключиться</button>
+    </div>
+    <div class="status" id="status">Инициализация...</div>
+  </div>
+
+  <div class="messages" id="messages"></div>
+
+  <form class="input-area" onsubmit="sendMessage(event)">
+    <input type="text" id="msg-input" placeholder="Напишите сообщение..." autocomplete="off">
+    <button type="submit">Отправить</button>
+  </form>
+</div>
+
+<script>
+  const statusEl = document.getElementById('status');
+  const messagesEl = document.getElementById('messages');
+  const peerInput = document.getElementById('peer-id-input');
+  const usernameInput = document.getElementById('username');
+
+  if (typeof Peer === 'undefined') {
+    statusEl.textContent = 'Ошибка: библиотека PeerJS не загрузилась.';
+  } else {
+    const peer = new Peer();
+    let connections = [];
+
+    peer.on('open', (id) => {
+      statusEl.textContent = `Ваш ID: ${id}`;
+      const urlParams = new URLSearchParams(window.location.search);
+      const joinId = urlParams.get('join');
+      if (joinId && joinId !== id) {
+        peerInput.value = joinId;
+        connectToPeer(joinId);
+      }
+    });
+
+    peer.on('error', (err) => {
+      statusEl.textContent = `Ошибка сети: ${err.type}`;
+    });
+
+    peer.on('connection', (conn) => {
+      setupConnection(conn);
+    });
+
+    window.connectToPeer = function(targetId) {
+      const id = targetId || peerInput.value.trim();
+      if (!id) return;
+      const conn = peer.connect(id);
+      setupConnection(conn);
+    };
+
+    window.copyInviteLink = function() {
+      if (!peer.id) return alert('Подождите получения ID');
+      const url = `${window.location.origin}${window.location.pathname}?join=${peer.id}`;
+      navigator.clipboard.writeText(url);
+      alert('Ссылка скопирована! Отправьте её другу:\n' + url);
+    };
+
+    function setupConnection(conn) {
+      conn.on('open', () => {
+        if (!connections.includes(conn)) connections.push(conn);
+        statusEl.textContent = `В сети (подключений: ${connections.length})`;
+        addSystemMessage('Собеседник подключился');
+      });
+
+      conn.on('data', (data) => {
+        addMessage(data.text, data.author, 'them');
+      });
+
+      conn.on('close', () => {
+        connections = connections.filter(c => c !== conn);
+        statusEl.textContent = `В сети (подключений: ${connections.length})`;
+        addSystemMessage('Собеседник отключился');
+      });
+    }
+
+    window.sendMessage = function(e) {
+      e.preventDefault();
+      const input = document.getElementById('msg-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const author = usernameInput.value.trim() || 'Аноним';
+      addMessage(text, author, 'me');
+
+      connections.forEach(conn => {
+        if (conn.open) conn.send({ text, author });
+      });
+
+      input.value = '';
+    };
+  }
+
+  function addMessage(text, author, type) {
+    const div = document.createElement('div');
+    div.className = `msg ${type}`;
+    div.innerHTML = `<div class="msg-author">${escapeHtml(author)}</div>${escapeHtml(text)}`;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function addSystemMessage(text) {
+    const div = document.createElement('div');
+    div.style.cssText = 'text-align:center; font-size:12px; color:#94a3b8;';
+    div.textContent = text;
+    messagesEl.appendChild(div);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+</script>
+
+</body>
+</html>
